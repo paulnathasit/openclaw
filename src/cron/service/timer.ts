@@ -19,7 +19,15 @@ export function armTimer(state: CronServiceState) {
   if (!nextAt) {
     return;
   }
-  const delay = Math.max(nextAt - state.deps.nowMs(), 0);
+  const now = state.deps.nowMs();
+  // If nextAt is in the past, trigger immediately and log for debugging
+  if (nextAt < now) {
+    state.deps.log.info(
+      { nextAt, now, diff: now - nextAt },
+      "cron: next wake time is in the past, triggering immediately",
+    );
+  }
+  const delay = Math.max(nextAt - now, 0);
   // Avoid TimeoutOverflowWarning when a job is far in the future.
   const clampedDelay = Math.min(delay, MAX_TIMEOUT_MS);
   state.timer = setTimeout(() => {
@@ -37,7 +45,11 @@ export async function onTimer(state: CronServiceState) {
   state.running = true;
   try {
     await locked(state, async () => {
-      await ensureLoaded(state, { forceReload: true });
+      // Load jobs WITHOUT recomputing nextRunAtMs first.
+      // This preserves the scheduled times so runDueJobs can detect due jobs.
+      // Note: executeJob() already updates nextRunAtMs for jobs that run,
+      // so we don't need to call recomputeNextRuns() here.
+      await ensureLoaded(state, { forceReload: true, skipRecompute: true });
       await runDueJobs(state);
       await persist(state);
       armTimer(state);
