@@ -415,6 +415,44 @@ describe("statusCommand", () => {
     expect(logs.join("\n")).toMatch(/WARN/);
   });
 
+  it("skips deep health probe when gateway is unreachable", async () => {
+    // Default probeGateway mock returns ok: false, so gatewayReachable is false
+    (runtime.log as vi.Mock).mockClear();
+
+    await expect(statusCommand({ deep: true }, runtime as never)).resolves.not.toThrow();
+
+    const logs = (runtime.log as vi.Mock).mock.calls.map((c) => String(c[0]));
+    expect(logs.some((l) => l.includes("OpenClaw status"))).toBe(true);
+    expect(logs.some((l) => l.includes("Overview"))).toBe(true);
+    // Health section should not appear — guard skipped the probe
+    expect(logs.some((l) => l.includes("Health"))).toBe(false);
+  });
+
+  it("handles deep health probe failure gracefully when gateway is reachable", async () => {
+    // Gateway reachable, but the health probe itself fails
+    mocks.probeGateway.mockResolvedValueOnce({
+      ok: true,
+      url: "ws://127.0.0.1:18789",
+      connectLatencyMs: 10,
+      error: null,
+      close: null,
+      health: {},
+      status: {},
+      presence: [],
+      configSnapshot: null,
+    });
+    mocks.callGateway.mockRejectedValueOnce(
+      new Error("gateway closed (1008): unauthorized: gateway token missing"),
+    );
+    (runtime.log as vi.Mock).mockClear();
+
+    // .catch(() => undefined) should prevent the rejection from propagating
+    await expect(statusCommand({ deep: true }, runtime as never)).resolves.not.toThrow();
+
+    const logs = (runtime.log as vi.Mock).mock.calls.map((c) => String(c[0]));
+    expect(logs.some((l) => l.includes("OpenClaw status"))).toBe(true);
+  });
+
   it("includes sessions across agents in JSON output", async () => {
     const originalAgents = mocks.listAgentsForGateway.getMockImplementation();
     const originalResolveStorePath = mocks.resolveStorePath.getMockImplementation();
