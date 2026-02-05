@@ -24,6 +24,45 @@ describe("normalizeModelCompat", () => {
     expect(normalized.compat?.supportsDeveloperRole).toBe(false);
   });
 
+  it("forces thinkingFormat=qwen for DashScope OpenAI-compat endpoints", () => {
+    const model = {
+      ...baseModel(),
+      provider: "dashscope",
+      baseUrl: "https://dashscope.aliyuncs.com/compatible-mode/v1",
+    };
+    delete (model as { compat?: unknown }).compat;
+    const normalized = normalizeModelCompat(model);
+    // oxlint-disable-next-line typescript/no-explicit-any
+    expect((normalized.compat as any)?.thinkingFormat).toBe("qwen");
+  });
+
+  it("forces thinkingFormat=qwen for Qwen Portal OpenAI-compat endpoints", () => {
+    const model = {
+      ...baseModel(),
+      provider: "qwen-portal",
+      baseUrl: "https://portal.qwen.ai/v1",
+    };
+    delete (model as { compat?: unknown }).compat;
+    const normalized = normalizeModelCompat(model);
+    // oxlint-disable-next-line typescript/no-explicit-any
+    expect((normalized.compat as any)?.thinkingFormat).toBe("qwen");
+  });
+
+  it("does not override explicit thinkingFormat for Qwen endpoints", () => {
+    const model = {
+      ...baseModel(),
+      provider: "dashscope",
+      baseUrl: "https://dashscope.aliyuncs.com/compatible-mode/v1",
+      compat: {
+        // oxlint-disable-next-line typescript/no-explicit-any
+        thinkingFormat: "openai" as any,
+      },
+    };
+    const normalized = normalizeModelCompat(model);
+    // oxlint-disable-next-line typescript/no-explicit-any
+    expect((normalized.compat as any)?.thinkingFormat).toBe("openai");
+  });
+
   it("leaves non-zai models untouched", () => {
     const model = {
       ...baseModel(),
