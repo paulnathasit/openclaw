@@ -1,4 +1,4 @@
-import type { CronJob, CronSchedule } from "../../cron/types.js";
+import type { CronJob, StoredCronSchedule } from "../../cron/types.js";
 import type { GatewayRpcOpts } from "../gateway-rpc.js";
 import { listChannelPlugins } from "../../channels/plugins/index.js";
 import { parseAbsoluteTimeMs } from "../../cron/parse.js";
@@ -142,9 +142,18 @@ const formatRelative = (ms: number | null | undefined, nowMs: number) => {
   return delta >= 0 ? `in ${label}` : `${label} ago`;
 };
 
-const formatSchedule = (schedule: CronSchedule) => {
+/**
+ * Formats a schedule for display. Accepts StoredCronSchedule to handle
+ * legacy persisted data where "at" schedules may have `atMs` (numeric)
+ * instead of `at` (ISO string), or may be missing the time field entirely.
+ */
+export const formatSchedule = (schedule: StoredCronSchedule) => {
   if (schedule.kind === "at") {
-    return `at ${formatIsoMinute(schedule.at)}`;
+    // Handle legacy atMs format (numeric timestamp) and missing at field
+    const atValue =
+      schedule.at ??
+      (typeof schedule.atMs === "number" ? new Date(schedule.atMs).toISOString() : null);
+    return `at ${atValue ? formatIsoMinute(atValue) : "-"}`;
   }
   if (schedule.kind === "every") {
     return `every ${formatDuration(schedule.everyMs)}`;
