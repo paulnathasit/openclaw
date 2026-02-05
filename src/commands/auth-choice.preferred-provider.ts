@@ -31,6 +31,7 @@ const PREFERRED_PROVIDER_BY_AUTH_CHOICE: Partial<Record<AuthChoice, string>> = {
   minimax: "lmstudio",
   "opencode-zen": "opencode",
   "qwen-portal": "qwen-portal",
+  "aliyun-bailian-api-key": "aliyun-bailian",
   "minimax-portal": "minimax-portal",
 };
 
