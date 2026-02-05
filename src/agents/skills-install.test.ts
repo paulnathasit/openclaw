@@ -31,12 +31,11 @@ describe("entryEscapesTarget", () => {
     expect(entryEscapesTarget("/tmp/other/file", target)).toBe(true);
   });
 
-  it("handles backslash path separators on Windows", () => {
-    // On POSIX, backslash is a valid filename character (not a separator).
-    // path.resolve treats `..\\etc` as a single-segment name on POSIX.
-    const isWindows = process.platform === "win32";
-    expect(entryEscapesTarget("..\\etc\\passwd", target)).toBe(isWindows);
-    expect(entryEscapesTarget("foo\\..\\..\\etc\\shadow", target)).toBe(isWindows);
+  it("rejects backslash-separated traversal paths (normalized to /)", () => {
+    // Backslashes are normalized to forward slashes before validation
+    // because some zip tools use `\` as separator even on POSIX
+    expect(entryEscapesTarget("..\\etc\\passwd", target)).toBe(true);
+    expect(entryEscapesTarget("foo\\..\\..\\etc\\shadow", target)).toBe(true);
   });
 
   it("allows entry that resolves exactly to targetDir", () => {
